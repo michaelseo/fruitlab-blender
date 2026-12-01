@@ -1,5 +1,6 @@
 # Fabrique l'image RunPod de Fruit Lab et la publie sur le registre de GitHub (ghcr.io), gratuitement.
 # Se lance à chaque envoi sur la branche main, ou à la main (onglet Actions > image-runpod > Run workflow).
+# En cas d'échec, les dernières lignes du journal sont publiées en « annotation » (lisible sans connexion).
 name: image-runpod
 
 on:
@@ -20,15 +21,24 @@ jobs:
       - name: Nom de l'image (le registre exige des minuscules)
         run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/fruitlab-blender" >> "$GITHUB_ENV"
 
+      - name: Fabrication
+        run: |
+          set -o pipefail
+          if ! docker build --progress=plain \
+                 --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}" \
+                 -t "$IMAGE:5.3.0" -t "$IMAGE:latest" . 2>&1 | tee build.log; then
+            msg=$(tail -n 45 build.log | sed -e 's/%/%25/g' -e 's/\r//g' | sed ':a;N;$!ba;s/\n/%0A/g')
+            echo "::error title=Echec de la fabrication::${msg}"
+            exit 1
+          fi
+
       - uses: docker/login-action@v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - uses: docker/build-push-action@v6
-        with:
-          context: .
-          push: true
-          tags: ${{ env.IMAGE }}:5.3.0,${{ env.IMAGE }}:latest
-          labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
+      - name: Publication
+        run: |
+          docker push "$IMAGE:5.3.0"
+          docker push "$IMAGE:latest"

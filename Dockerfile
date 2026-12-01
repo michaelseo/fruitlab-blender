@@ -10,12 +10,15 @@ ENV DEBIAN_FRONTEND=noninteractive \
     NVIDIA_DRIVER_CAPABILITIES=all \
     NVIDIA_VISIBLE_DEVICES=all
 
-RUN apt-get update -o Acquire::ForceIPv4=true \
- && apt-get install -y --no-install-recommends -o Acquire::ForceIPv4=true \
-      openssh-server ca-certificates wget xz-utils ffmpeg \
-      libglvnd0 libegl1 libgl1 libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 libxkbcommon-x11-0 \
-      libsm6 libice6 libvulkan1 libx11-6 libxext6 \
- && rm -rf /var/lib/apt/lists/*
+RUN set -eux; \
+    printf 'Acquire::Retries "5";\nAcquire::http::Timeout "30";\n' > /etc/apt/apt.conf.d/80-retries; \
+    grep -h '^Components' /etc/apt/sources.list.d/*.sources || true; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends openssh-server ca-certificates wget xz-utils; \
+    apt-get install -y --no-install-recommends ffmpeg; \
+    apt-get install -y --no-install-recommends libglvnd0 libegl1 libgl1 libxi6 libxxf86vm1 libxfixes3 \
+      libxrender1 libxkbcommon0 libxkbcommon-x11-0 libsm6 libice6 libvulkan1 libx11-6 libxext6; \
+    rm -rf /var/lib/apt/lists/*
 
 RUN mkdir -p /opt/blender \
  && wget -q "https://download.blender.org/release/Blender5.3/blender-${BLENDER_VERSION}-linux-x64.tar.xz" -O /tmp/b.tar.xz \
