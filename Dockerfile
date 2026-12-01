@@ -12,7 +12,10 @@ ENV DEBIAN_FRONTEND=noninteractive \
 
 RUN set -eux; \
     printf 'Acquire::Retries "5";\nAcquire::http::Timeout "30";\n' > /etc/apt/apt.conf.d/80-retries; \
-    grep -h '^Components' /etc/apt/sources.list.d/*.sources || true; \
+    # archive.ubuntu.com injoignable depuis les machines de GitHub (constaté le 2026-12-01, 152 s d'attente) :
+    # miroir Ubuntu d'Azure, où tournent ces machines
+    sed -i -e 's|http://archive.ubuntu.com|http://azure.archive.ubuntu.com|g' \
+           -e 's|http://security.ubuntu.com|http://azure.archive.ubuntu.com|g' /etc/apt/sources.list.d/ubuntu.sources; \
     apt-get update; \
     apt-get install -y --no-install-recommends openssh-server ca-certificates wget xz-utils; \
     apt-get install -y --no-install-recommends ffmpeg; \
